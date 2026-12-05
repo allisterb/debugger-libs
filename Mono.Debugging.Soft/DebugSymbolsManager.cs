@@ -153,8 +153,8 @@ namespace Mono.Debugging.Soft
 				return false;
 			}
 
-			// QCLR: no symbol-server download (Microsoft.SymbolStore isn't on nuget.org); local and on-target PDBs only
-			AddDebugSymbols (asm, new DebugSymbolsInfo (SymbolStatus.NotFound, null));
+			// QCLR: no symbol-server download (Microsoft.SymbolStore isn't on nuget.org); nothing is recorded, so GetPdbData
+			// still tries the local and on-target PDBs, as upstream does without a symbol store
 			return await Task.FromResult (false);
 		}
 

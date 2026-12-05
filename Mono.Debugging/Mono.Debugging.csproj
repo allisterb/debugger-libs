@@ -21,6 +21,7 @@
 
   <!-- QCLR (task 0013): the vetted package references, added by the user -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" ExcludeAssets="analyzers;build;buildTransitive" />
   </ItemGroup>
 
 </Project>
