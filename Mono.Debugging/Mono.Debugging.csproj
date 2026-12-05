@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net6.0;net472</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- debugger-libs names variables 'field', a keyword in property accessors from C# 14 -->
+    <LangVersion>13.0</LangVersion>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <SignAssembly>True</SignAssembly>
     <AssemblyOriginatorKeyFile>mono.debugging.snk</AssemblyOriginatorKeyFile>
     <NoWarn>1591;1573</NoWarn>
@@ -16,16 +19,8 @@
 
   <Import Project="..\Mono.Debugging.settings" />
 
-  <PropertyGroup>
-    <NuGetVersionRoslyn Condition="$(NuGetVersionRoslyn) == ''">4.5.0-1.22517.2</NuGetVersionRoslyn>
-    <NuGetVersionSystemCollectionsImmutable Condition="$(NuGetVersionSystemCollectionsImmutable) == ''">6.0.0</NuGetVersionSystemCollectionsImmutable>
-    <SystemBuffersVersion Condition="$(SystemBuffersVersion) == ''">4.5.1</SystemBuffersVersion>
-  </PropertyGroup>
-
+  <!-- QCLR (task 0013): the vetted package references, added by the user -->
   <ItemGroup>
-    <PackageReference Include="System.Buffers" Version="$(SystemBuffersVersion)" Condition=" '$(TargetFramework)' == 'net472' " />
-    <PackageReference Include="System.Collections.Immutable" Version="$(NuGetVersionSystemCollectionsImmutable)" Condition=" '$(TargetFramework)' == 'net472' " />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(NuGetVersionRoslyn)" />
   </ItemGroup>
 
 </Project>

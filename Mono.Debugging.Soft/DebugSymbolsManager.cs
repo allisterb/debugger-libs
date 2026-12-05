@@ -4,9 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.FileFormats.PE;
-using Microsoft.SymbolStore;
-using Microsoft.SymbolStore.SymbolStores;
 using Mono.Debugger.Soft;
 using Mono.Debugging.Client;
 
@@ -35,18 +32,15 @@ namespace Mono.Debugging.Soft
 	}
 	public class DebugSymbolsManager
 	{
-		private readonly ITracer _tracer;
 		Dictionary<AssemblyMirror, DebugSymbolsInfo> symbolsByAssembly = new Dictionary<AssemblyMirror, DebugSymbolsInfo> ();
 		private string symbolCachePath;
 		private string[] symbolServerUrls;
-		private SymbolStore symbolStore;
 		private SoftDebuggerSession session;
 		private readonly object _lock = new object();
 
 		internal DebugSymbolsManager (SoftDebuggerSession session)
 		{
 			this.session = session;
-			_tracer = new TracerSymbolServer (session.LogWriter);
 		}
 		public string HasSymbolLoaded (AssemblyMirror assembly)
 		{
@@ -72,13 +66,11 @@ namespace Mono.Debugging.Soft
 		public void SetSymbolCache (string symbolCachePath)
 		{
 			this.symbolCachePath = symbolCachePath;
-			symbolStore = null;
 		}
 
 		public async Task SetSymbolServerUrl (string[] symbolServerUrls)
 		{
 			this.symbolServerUrls = symbolServerUrls;
-			symbolStore = null;
 			await TryLoadSymbolFromSymbolServerIfNeeded ();
 		}
 
@@ -137,26 +129,6 @@ namespace Mono.Debugging.Soft
 			return null;
 		}
 
-		internal void CreateSymbolStore ()
-		{
-			foreach (var urlServer in symbolServerUrls) {
-				if (string.IsNullOrEmpty (urlServer))
-					continue;
-				try {
-					symbolStore = new HttpSymbolStore (_tracer, symbolStore, new Uri ($"{urlServer}/"), null);
-				} catch (Exception ex) {
-					_tracer.Warning ($"Failed to create HttpSymbolStore for this URL - {urlServer} - {ex.Message}");
-				}
-			}
-			if (!string.IsNullOrEmpty (symbolCachePath)) {
-				try {
-					symbolStore = new CacheSymbolStore (_tracer, symbolStore, symbolCachePath);
-				} catch (Exception ex) {
-					_tracer.Warning ( $"Failed to create CacheSymbolStore for this path - {symbolCachePath} - {ex.Message}");
-				}
-			}
-		}
-
 		public async Task<bool> TryLoadSymbolFromSymbolServerIfNeeded (AssemblyMirror asm)
 		{
 			var asmName = asm.GetName ().FullName;
@@ -181,34 +153,9 @@ namespace Mono.Debugging.Soft
 				return false;
 			}
 
-			if (symbolStore == null)
-				CreateSymbolStore ();
-			if (symbolStore == null)
-				return false;
-			if (asm.GetPdbInfo (out int age, out Guid guid, out string pdbPath, out bool isPortableCodeView, out PdbChecksum[] pdbChecksums) == false)
-				return false;
-			var pdbName = Path.GetFileName (pdbPath);
-			var pdbGuid = guid.ToString ("N").ToUpperInvariant () + (isPortableCodeView ? "FFFFFFFF" : age.ToString ());
-			var key = $"{pdbName}/{pdbGuid}/{pdbName}";
-
-			SymbolStoreFile file = await symbolStore.GetFile (new SymbolStoreKey (key, pdbPath, false, pdbChecksums), new CancellationTokenSource ().Token);
-			if (file != null) {
-				AddSymbolPath(asmName, Path.Combine (symbolCachePath, key));
-
-				var portablePdb = GetPdbData (asm, true);
-				if (portablePdb != null) {
-					AddDebugSymbols (asm, new DebugSymbolsInfo (SymbolStatus.LoadedOnDebuggerSide, portablePdb));
-					session.TryResolvePendingBreakpoints ();
-				} else {
-					AddDebugSymbols (asm, new DebugSymbolsInfo (SymbolStatus.NotFound, null));
-					return false;
-				}
-			}
-			else {
-				AddDebugSymbols(asm, new DebugSymbolsInfo (SymbolStatus.NotFound, null));
-				return false;
-			}
-			return true;
+			// QCLR: no symbol-server download (Microsoft.SymbolStore isn't on nuget.org); local and on-target PDBs only
+			AddDebugSymbols (asm, new DebugSymbolsInfo (SymbolStatus.NotFound, null));
+			return await Task.FromResult (false);
 		}
 
 		private void AddDebugSymbols (AssemblyMirror asm, DebugSymbolsInfo debugSymbolsInfo)
@@ -267,33 +214,5 @@ namespace Mono.Debugging.Soft
 				return session.SymbolPathMap.ContainsKey (asmName);
 			}
 		}
-	}
-	public sealed class TracerSymbolServer : ITracer
-	{
-		private readonly OutputWriterDelegate writer;
-
-		public TracerSymbolServer (OutputWriterDelegate writer)
-		{
-			this.writer = writer;
-		}
-
-		public void WriteLine (string message) => writer?.Invoke (false, message);
-
-		public void WriteLine (string format, params object[] arguments) => writer?.Invoke (false, string.Format (format, arguments));
-
-		public void Information (string message) => writer?.Invoke (false, message);
-
-		public void Information (string format, params object[] arguments) => writer?.Invoke (false, string.Format (format, arguments));
-
-		public void Warning (string message) => writer?.Invoke (false, message);
-		public void Warning (string format, params object[] arguments) => writer?.Invoke (false, string.Format (format, arguments));
-
-		public void Error (string message) => writer?.Invoke (false, message);
-
-		public void Error (string format, params object[] arguments) => writer?.Invoke (false, string.Format (format, arguments));
-
-		public void Verbose (string message) => writer?.Invoke (false, message);
-
-		public void Verbose (string format, params object[] arguments) => writer?.Invoke (false, string.Format (format, arguments));
 	}
 }

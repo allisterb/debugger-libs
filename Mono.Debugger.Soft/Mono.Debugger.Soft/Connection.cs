@@ -6,7 +6,6 @@ using System.Threading;
 using System.Collections.Generic;
 using System.Text;
 using System.Diagnostics;
-using Microsoft.FileFormats.PE;
 using System.Collections.Concurrent;
 
 namespace Mono.Debugger.Soft

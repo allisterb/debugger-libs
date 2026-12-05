@@ -50,11 +50,8 @@ using Mono.Debugging.Evaluation;
 using StackFrame = Mono.Debugger.Soft.StackFrame;
 using System.Collections.Immutable;
 using Assembly = Mono.Debugging.Client.Assembly;
-using Microsoft.SymbolStore.SymbolStores;
-using Microsoft.SymbolStore;
 using System.Threading.Tasks;
 using static System.Collections.Specialized.BitVector32;
-using Microsoft.FileFormats.PE;
 
 namespace Mono.Debugging.Soft
 {
@@ -108,8 +105,6 @@ namespace Mono.Debugging.Soft
 		bool justMyCode;
 
 		internal int StackVersion;
-
-		private readonly ITracer _tracer;
 
 		public SoftDebuggerAdaptor Adaptor {
 			get; private set;
@@ -3045,9 +3040,9 @@ namespace Mono.Debugging.Soft
 
 					alreadyVisted.Add (path);
 
-					var linkInfo = new Mono.Unix.UnixSymbolicLinkInfo (path);
-					if (linkInfo.IsSymbolicLink && linkInfo.HasContents) {
-						string contentsPath = linkInfo.ContentsPath;
+					// QCLR: FileSystemInfo.LinkTarget instead of Mono.Unix
+					var contentsPath = new FileInfo (path).LinkTarget;
+					if (contentsPath != null) {
 
 						if (!Path.IsPathRooted (contentsPath))
 							path = Path.Combine (Path.GetDirectoryName (path), contentsPath);
